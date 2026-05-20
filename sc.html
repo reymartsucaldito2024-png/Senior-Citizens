@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSCA Senior Citizen Database System</title>
+    <!-- Tailwind CSS for modern layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for graphic reporting -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS for local Excel processing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen">
+
+    <!-- ==================== SYSTEM LOGIN SCREEN ==================== -->
+    <div id="loginPage" class="fixed inset-0 bg-slate-900 flex items-center justify-center p-4 z-50">
+        <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-2xl w-full max-w-md">
+            <div class="text-center mb-6">
+                <span class="text-4xl">🏛️</span>
+                <h1 class="text-xl font-black text-slate-900 mt-2">OSCA Registry System</h1>
+                <p class="text-xs text-slate-400 uppercase tracking-widest font-bold mt-1">Data Management Portal</p>
+            </div>
+            
+            <div id="loginError" class="hidden mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl">
+                Invalid username or password credentials.
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Username</label>
+                    <input type="text" id="loginUsername" class="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Password</label>
+                    <input type="password" id="loginPassword" class="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                
+                <button onclick="authenticateSession('admin')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold p-3 rounded-xl transition-all shadow-md text-sm mt-2">
+                    Login as Authorized Admin
+                </button>
+                <div class="relative flex py-2 items-center">
+                    <div class="flex-grow border-t border-slate-200"></div>
+                    <span class="flex-shrink mx-3 text-slate-400 text-xs font-bold uppercase tracking-widest">or</span>
+                    <div class="flex-grow border-t border-slate-200"></div>
+                </div>
+                <button onclick="authenticateSession('guest')" class="w-full bg-slate-700 hover:bg-slate-800 text-white font-bold p-3 rounded-xl transition-all text-sm">
+                    Access Portal as Guest (Read-Only)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN SYSTEM WRAPPER ==================== -->
+    <div id="appPage" class="hidden min-h-screen flex flex-col md:flex-row">
+        
+        <!-- SIDEBAR NAVIGATION -->
+        <aside class="w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col shadow-xl z-30">
+            <div class="p-4 bg-slate-950 flex justify-between items-center border-b border-slate-800">
+                <div>
+                    <h2 class="text-base font-black text-white tracking-wide">OSCA Central</h2>
+                    <span id="roleBadge" class="inline-block text-[9px] font-bold px-2 py-0.5 rounded mt-0.5 border"></span>
+                </div>
+                <button onclick="toggleMobileMenu()" class="md:hidden text-white p-2 text-xl font-bold">☰</button>
+            </div>
+            
+            <nav id="navLinks" class="hidden md:block flex-1 p-3 space-y-1">
+                <button onclick="switchTab('dashboard')" id="btn-dashboard" class="w-full text-left p-3 rounded-xl hover:bg-slate-800 transition-all text-xs font-bold block">📊 Admin Dashboard</button>
+                <button onclick="switchTab('masterlist')" id="btn-masterlist" class="w-full text-left p-3 rounded-xl hover:bg-slate-800 transition-all text-xs font-bold block">🗂️ Senior Citizen Information</button>
+                <button onclick="switchTab('milestones')" id="btn-milestones" class="w-full text-left p-3 rounded-xl hover:bg-slate-800 transition-all text-xs font-bold block">🎖️ Octa / Nonagenarian Files</button>
+                <button onclick="switchTab('reports')" id="btn-reports" class="w-full text-left p-3 rounded-xl hover:bg-slate-800 transition-all text-xs font-bold block">📈 Age Bracket Reports</button>
+                <button onclick="switchTab('admins')" id="btn-admins" class="w-full text-left p-3 rounded-xl hover:bg-slate-800 transition-all text-xs font-bold block admin-only">🔐 Admin User Management</button>
+                <div class="pt-4 border-t border-slate-800 mt-4">
+                    <button onclick="logoutSession()" class="w-full bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white font-bold py-2.5 rounded-xl transition-all text-xs border border-rose-950">🚪 Exit Session</button>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- APP CONTENTS -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto w-full max-w-7xl mx-auto">
+            
+            <!-- ====== TAB: ADMIN DASHBOARD ====== -->
+            <section id="tab-dashboard" class="space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                        <h1 class="text-2xl font-black text-slate-900 tracking-tight">System Operational Summary</h1>
+                        <p class="text-xs text-slate-500 font-medium">Real-time statistics snapshot metrics</p>
+                    </div>
+                    <button onclick="exportToExcel('dashboard')" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow transition-all">
+                        📥 Save Summary to Excel (.xlsx)
+                    </button>
+                </div>
+
+                <!-- High Level Distribution Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Number of Barangay</div>
+                        <div id="dash-totalBarangays" class="text-2xl font-black text-slate-900 mt-0.5">19</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Senior Citizens</div>
+                        <div id="dash-totalSeniors" class="text-2xl font-black text-slate-900 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Male</div>
+                        <div id="dash-totalMale" class="text-2xl font-black text-slate-900 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Female</div>
+                        <div id="dash-totalFemale" class="text-2xl font-black text-slate-900 mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <!-- Specific Age Milestone Metric Headcounts -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60">
+                    <h3 class="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">Milestone Age Group Totals</h3>
+                    <div class="grid grid-cols-5 gap-2 sm:gap-4">
+                        <div class="bg-slate-50 p-2 rounded-xl text-center border"><div class="text-[10px] font-bold text-slate-500">Age 80</div><div id="dash-age80" class="text-lg font-black text-slate-800">0</div></div>
+                        <div class="bg-slate-50 p-2 rounded-xl text-center border"><div class="text-[10px] font-bold text-slate-500">Age 85</div><div id="dash-age85" class="text-lg font-black text-slate-800">0</div></div>
+                        <div class="bg-slate-50 p-2 rounded-xl text-center border"><div class="text-[10px] font-bold text-slate-500">Age 90</div><div id="dash-age90" class="text-lg font-black text-slate-800">0</div></div>
+                        <div class="bg-slate-50 p-2 rounded-xl text-center border"><div class="text-[10px] font-bold text-slate-500">Age 95</div><div id="dash-age95" class="text-lg font-black text-slate-800">0</div></div>
+                        <div class="bg-slate-50 p-2 rounded-xl text-center border"><div class="text-[10px] font-bold text-slate-500">Age 100</div><div id="dash-age100" class="text-lg font-black text-slate-800">0</div></div>
+                    </div>
+                </div>
+
+                <!-- Split Matrix Breakdowns Layout -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 border-b pb-2 mb-3">Number of Senior Citizen per Status</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="dash-status-box"></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 border-b pb-2 mb-3">Number of Senior Citizen per Barangay</h3>
+                        <div class="max-h-60 overflow-y-auto space-y-1.5 pr-1" id="dash-barangay-box"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== TAB: MASTER DATA REGISTRY LIST ====== -->
+            <section id="tab-masterlist" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                        <h1 class="text-2xl font-black text-slate-900 tracking-tight">Senior Citizen Information Registry</h1>
+                        <p class="text-xs text-slate-500 font-medium">Add, modify, and delete senior system profiles</p>
+                    </div>
+                    <button onclick="exportToExcel('masterlist')" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow transition-all">
+                        📥 Save Masterlist to Excel (.xlsx)
+                    </button>
+                </div>
+
+                <!-- Registration Form Container (Visible only to authorized Admins) -->
+                <div id="formSectionContainer" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60 admin-only">
+                    <h3 id="formTitleText" class="text-xs font-black text-slate-900 mb-4 uppercase tracking-wider text-blue-600">📝 Register New Senior Citizen Record</h3>
+                    <form id="seniorRegistryForm" onsubmit="commitFormRecord(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <input type="hidden" id="entry-idIndex">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">OSCA ID Suffix</label>
+                            <input type="text" id="entry-oscaId" required placeholder="OSCA-XXXX" class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">Last Name</label>
+                            <input type="text" id="entry-lastName" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">First Name</label>
+                            <input type="text" id="entry-firstName" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">Middle Name</label>
+                            <input type="text" id="entry-middleName" class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">EXT Name</label>
+                            <input type="text" id="entry-extName" placeholder="Jr., Sr., III" class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">Date of Birth</label>
+                            <input type="date" id="entry-birthdate" required onchange="autoCalculateAge(this.value)" class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">Age</label>
+                            <input type="number" id="entry-age" readonly placeholder="Calculated" class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-100 font-bold outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">Gender</label>
+                            <select id="entry-gender" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">Barangay</label>
+                            <select id="entry-barangay" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none"></select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase">Status Classification</label>
+                            <select id="entry-status" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none">
+                                <option value="pensioner">pensioner</option>
+                                <option value="non-pensioner">non-pensioner</option>
+                                <option value="bedredden">bedredden</option>
+                                <option value="pwd">pwd</option>
+                                <option value="ips">ips</option>
+                                <option value="retired government">retired government</option>
+                                <option value="employed">employed</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end gap-2">
+                            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold p-2.5 rounded-xl shadow-sm text-xs transition-colors">
+                                💾 Save Information
+                            </button>
+                            <button type="button" id="resetFormBtn" onclick="resetFormState()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold p-2.5 rounded-xl text-xs">
+                                Clear
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Database Matrix Registry View -->
+                <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200/60">
+                    <div class="p-4 bg-slate-50/80 border-b border-slate-100 flex flex-col sm:flex-row gap-3 justify-between items-center">
+                        <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Active Logs Registry</span>
+                        <input type="text" id="masterlistSearch" oninput="renderMasterlistRecords()" placeholder="Search names or IDs..." class="text-xs p-2.5 border border-slate-200 rounded-xl max-w-xs w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[900px]">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                                    <th class="p-3.5">OSCA ID</th>
+                                    <th class="p-3.5">Full Legal Name</th>
+                                    <th class="p-3.5">Date of Birth</th>
+                                    <th class="p-3.5">Age / Gender</th>
+                                    <th class="p-3.5">Barangay</th>
+                                    <th class="p-3.5">Status</th>
+                                    <th class="p-3.5 text-right admin-only">Management Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="masterlistTableRows" class="divide-y divide-slate-100 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== TAB: TARGET MILESTONE ARRAYS VIEW ====== -->
+            <section id="tab-milestones" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                        <h1 class="text-2xl font-black text-slate-900 tracking-tight">OCTAGENARIAN/NONAGENARIAN FILES</h1>
+                        <p class="text-xs text-slate-500 font-medium">All records per barangay matching milestone age boundaries (80, 85, 90, 95, 100)</p>
+                    </div>
+                    <button onclick="exportToExcel('milestones')" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow transition-all">
+                        📥 Save Milestone Matrix to Excel (.xlsx)
+                    </button>
+                </div>
+
+                <!-- Scope Filter Engine -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col sm:flex-row gap-3">
+                    <div class="flex-1">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase">Target Age Milestone Filter</label>
+                        <select id="sortMilestoneAge" onchange="renderMilestoneRecords()" class="w-full mt-1 p-2 border border-slate-200 rounded-xl bg-slate-50 text-xs outline-none">
+                            <option value="all">View All Longevity Milestone Groups (80, 85, 90, 95, 100)</option>
+                            <option value="80">Milestone: 80 Years Old</option>
+                            <option value="85">Milestone: 85 Years Old</option>
+                            <option value="90">Milestone: 90 Years Old</option>
+                            <option value="95">Milestone: 95 Years Old</option>
+                            <option value="100">Milestone: 100+ Years Centenarian</option>
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase">Barangay Scope Filter</label>
+                        <select id="sortMilestoneBarangay" onchange="renderMilestoneRecords()" class="w-full mt-1 p-2 border border-slate-200 rounded-xl bg-slate-50 text-xs outline-none"></select>
+                    </div>
+                </div>
+
+                <!-- Filtered Milestone Sheets Container -->
+                <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200/60">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[950px]">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                                    <th class="p-3.5">OSCA ID</th>
+                                    <th class="p-3.5">Last Name</th>
+                                    <th class="p-3.5">First Name</th>
+                                    <th class="p-3.5">Middle Name</th>
+                                    <th class="p-3.5">Ext. Name</th>
+                                    <th class="p-3.5">Birthdate</th>
+                                    <th class="p-3.5">Age</th>
+                                    <th class="p-3.5">Gender</th>
+                                    <th class="p-3.5">Barangay</th>
+                                    <th class="p-3.5">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="milestonesTableRows" class="divide-y divide-slate-100 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== TAB: REPORT BY AGE BRACKET ====== -->
+            <section id="tab-reports" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                        <h1 class="text-2xl font-black text-slate-900 tracking-tight">Report by Age Bracket per Barangay</h1>
+                        <p class="text-xs text-slate-500 font-medium">Cross-tabulation analytics grid parsing demographics into geographic boundaries</p>
+                    </div>
+                    <button onclick="exportToExcel('reports')" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow transition-all">
+                        📥 Save Reports Matrix to Excel (.xlsx)
+                    </button>
+                </div>
+
+                <!-- Live Analytical Graph Canvas Chart -->
+                <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-200/60">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Stacked Comparative Bracket Population Bar Graph</h3>
+                    <div class="relative w-full h-80">
+                        <canvas id="analyticsChartDomCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Distribution Structural Table Grid Spreadsheet -->
+                <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200/60">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[700px]">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                                    <th class="p-4">Geographic Barangay Sector Block</th>
+                                    <th class="p-4 text-center">60-70 Yrs</th>
+                                    <th class="p-4 text-center">71-80 Yrs</th>
+                                    <th class="p-4 text-center">81-90 Yrs</th>
+                                    <th class="p-4 text-center">91-100 Yrs</th>
+                                    <th class="p-4 text-center">100+ Up Centenarian</th>
+                                    <th class="p-4 text-right">Aggregate Barangay Sum</th>
+                                </tr>
+                            </thead>
+                            <tbody id="distributionReportsTableRows" class="divide-y divide-slate-100 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== TAB: ADMIN USER MANAGEMENT (FUNCTIONAL) ====== -->
+            <section id="tab-admins" class="hidden space-y-6 admin-only">
+                <div class="border-b border-slate-200 pb-4">
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">Admin System Access Management</h1>
+                    <p class="text-xs text-slate-500 font-medium">Add and maintain operational administrative access credentials</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60 h-fit">
+                        <h3 class="text-xs font-bold uppercase text-blue-600 tracking-wider mb-4">Register New System Admin</h3>
+                        <form id="newAdminRegistrationForm" onsubmit="createNewAdminUser(event)" class="space-y-3">
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase">Admin User Full Name</label><input type="text" id="adm-fullName" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase">Contact Number</label><input type="text" id="adm-contactNumber" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase">Username</label><input type="text" id="adm-username" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase">Password</label><input type="password" id="adm-password" required class="w-full mt-1 p-2 border border-slate-200 rounded-xl text-xs bg-slate-50 outline-none"></div>
+                            <button type="submit" class="w-full bg-slate-900 hover:bg-black text-white font-bold p-2.5 rounded-xl text-xs shadow transition-all">Authorize Admin User</button>
+                        </form>
+                    </div>
+                    
+                    <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200/60 lg:col-span-2">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                                        <th class="p-3.5">Full Operator Name</th>
+                                        <th class="p-3.5">Contact Number</th>
+                                        <th class="p-3.5">Username Token</th>
+                                        <th class="p-3.5 text-right">Access Operations</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminsTableRows" class="divide-y divide-slate-100 text-xs"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==================== SYSTEM INTERACTION CORE ENGINE ==================== -->
+    <script>
+        const BARANGAY_DOMAINS = ["Bai Saripinang", "Biwang", "Busok", "Chua", "Daguma", "Daluga", "Kabulanan", "Kanulay", "Kapaya", "Kinayao", "Masiag", "Monteverde", "Poblacion", "Santo Niño", "Sison", "South Sepaka", "Sumilil", "Titulok", "Tuka"];
+        const STATUS_CLASSIFICATIONS = ["pensioner", "non-pensioner", "bedredden", "pwd", "ips", "retired government", "employed"];
+
+        let userSessionRole = 'guest'; 
+        let globalCitizensArray = [];
+        let globalAdminsArray = [];
+        let liveChartInstanceReference = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initializeUiDropdownOptions();
+            loadLocalStorageDataPools();
+            refreshGlobalInterfaces();
+        });
+
+        function initializeUiDropdownOptions() {
+            const registryBgy = document.getElementById('entry-barangay');
+            const sortedBgy = document.getElementById('sortMilestoneBarangay');
+            let markup = BARANGAY_DOMAINS.map(b => `<option value="${b}">${b}</option>`).join('');
+            if(registryBgy) registryBgy.innerHTML = markup;
+            if(sortedBgy) sortedBgy.innerHTML = `<option value="all">View All System Barangays View</option>` + markup;
+        }
+
+        function loadLocalStorageDataPools() {
+            const storedSeniors = localStorage.getItem('osca_citizens');
+            const storedAdmins = localStorage.getItem('osca_admins');
+            
+            globalCitizensArray = storedSeniors ? JSON.parse(storedSeniors) : [];
+            globalAdminsArray = storedAdmins ? JSON.parse(storedAdmins) : [];
+
+            // Correct age attributes dynamically on initialization lifecycle
+            globalCitizensArray.forEach(c => c.age = calculateAgeMetric(c.birthdate));
+        }
+
+        function syncDataPoolToStorage() {
+            localStorage.setItem('osca_citizens', JSON.stringify(globalCitizensArray));
+            localStorage.setItem('osca_admins', JSON.stringify(globalAdminsArray));
+        }
+
+        function calculateAgeMetric(dateStringValue) {
+            if (!dateStringValue) return 0;
+            const born = new Date(dateStringValue);
+            const today = new Date();
+            let calculatedAge = today.getFullYear() - born.getFullYear();
+            const adjustmentMonth = today.getMonth() - born.getMonth();
+            if (adjustmentMonth < 0 || (adjustmentMonth === 0 && today.getDate() < born.getDate())) {
+                calculatedAge--;
+            }
+            return calculatedAge;
+        }
+
+        function autoCalculateAge(dobValue) {
+            document.getElementById('entry-age').value = calculateAgeMetric(dobValue);
+        }
+
+        function authenticateSession(mode) {
+            const u = document.getElementById('loginUsername').value.trim();
+            const p = document.getElementById('loginPassword').value.trim();
+            const errorBanner = document.getElementById('loginError');
+
+            if (mode === 'admin') {
+                // Root check
+                const rootClearance = (u === 'OSCA' && p === '123456');
+                // Functional verification against dynamic local user data accounts pool
+                const customAdminClearance = globalAdminsArray.some(a => a.username === u && a.password === p);
+
+                if (rootClearance || customAdminClearance) {
+                    userSessionRole = 'admin';
+                    errorBanner.classList.add('hidden');
+                    mountApplicationView();
+                } else {
+                    errorBanner.classList.remove('hidden');
+                }
+            } else {
+                userSessionRole = 'guest';
+                errorBanner.classList.add('hidden');
+                mountApplicationView();
+            }
+        }
+
+        function mountApplicationView() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('appPage').classList.remove('hidden');
+            
+            const badgeDom = document.getElementById('roleBadge');
+            badgeDom.innerText = `CLEARANCE: ${userSessionRole.toUpperCase()}`;
+            if(userSessionRole === 'admin') {
+                badgeDom.className = "inline-block text-[9px] font-bold px-2 py-0.5 rounded bg-blue-900/50 text-blue-400 mt-0.5 border border-blue-800";
+            } else {
+                badgeDom.className = "inline-block text-[9px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 mt-0.5 border border-slate-700";
+            }
+
+            document.querySelectorAll('.admin-only').forEach(element => {
+                if (userSessionRole === 'admin') element.classList.remove('hidden');
+                else element.classList.add('hidden');
+            });
+            switchTab('dashboard');
+        }
+
+        function logoutSession() {
+            document.getElementById('appPage').classList.add('hidden');
+            document.getElementById('loginPage').classList.remove('hidden');
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById('navLinks').classList.toggle('hidden');
+        }
+
+        function switchTab(targetTabId) {
+            ['dashboard', 'masterlist', 'milestones', 'reports', 'admins'].forEach(tab => {
+                const pageSectionDom = document.getElementById(`tab-${tab}`);
+                const navButtonDom = document.getElementById(`btn-${tab}`);
+                if (tab === targetTabId) {
+                    if (pageSectionDom) pageSectionDom.classList.remove('hidden');
+                    if (navButtonDom) navButtonDom.classList.add('bg-slate-800', 'text-white', 'border-l-4', 'border-blue-500');
+                } else {
+                    if (pageSectionDom) pageSectionDom.classList.add('hidden');
+                    if (navButtonDom) navButtonDom.classList.remove('bg-slate-800', 'text-white', 'border-l-4', 'border-blue-500');
+                }
+            });
+            if(window.innerWidth < 768) document.getElementById('navLinks').classList.add('hidden');
+            refreshGlobalInterfaces();
+        }
+
+        function refreshGlobalInterfaces() {
+            renderDashboardUiAnalytics();
+            renderMasterlistRecords();
+            renderMilestoneRecords();
+            renderReportsCrossTabGrid();
+            renderAdminsUiTable();
+        }
+
+        // ==================== RENDERING PIPELINES ====================
+
+        function renderDashboardUiAnalytics() {
+            if(!document.getElementById('dash-totalSeniors')) return;
+            document.getElementById('dash-totalSeniors').innerText = globalCitizensArray.length;
+            document.getElementById('dash-totalMale').innerText = globalCitizensArray.filter(c => c.gender === 'Male').length;
+            document.getElementById('dash-totalFemale').innerText = globalCitizensArray.filter(c => c.gender === 'Female').length;
+            document.getElementById('dash-totalBarangays').innerText = BARANGAY_DOMAINS.length;
+
+            document.getElementById('dash-age80').innerText = globalCitizensArray.filter(c => c.age === 80).length;
+            document.getElementById('dash-age85').innerText = globalCitizensArray.filter(c => c.age === 85).length;
+            document.getElementById('dash-age90').innerText = globalCitizensArray.filter(c => c.age === 90).length;
+            document.getElementById('dash-age95').innerText = globalCitizensArray.filter(c => c.age === 95).length;
+            document.getElementById('dash-age100').innerText = globalCitizensArray.filter(c => c.age >= 100).length;
+
+            document.getElementById('dash-status-box').innerHTML = STATUS_CLASSIFICATIONS.map(statusKey => {
+                let count = globalCitizensArray.filter(c => c.status === statusKey).length;
+                return `<div class="p-2 bg-slate-50 border border-slate-200 rounded-xl flex justify-between items-center text-xs"><span class="capitalize font-semibold text-slate-500">${statusKey}</span><span class="font-black text-slate-900">${count}</span></div>`;
+            }).join('');
+
+            document.getElementById('dash-barangay-box').innerHTML = BARANGAY_DOMAINS.map(barangayKey => {
+                let count = globalCitizensArray.filter(c => c.barangay === barangayKey).length;
+                return `<div class="flex justify-between items-center text-xs pb-1.5 border-b border-slate-100"><span class="text-slate-600 font-medium">${barangayKey}</span><span class="font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-lg">${count}</span></div>`;
+            }).join('');
+        }
+
+        function renderMasterlistRecords() {
+            const tableBodyDom = document.getElementById('masterlistTableRows');
+            if(!tableBodyDom) return;
+            tableBodyDom.innerHTML = '';
+            
+            const searchInputString = document.getElementById('masterlistSearch').value.toLowerCase();
+            const targetedMatches = globalCitizensArray.filter(citizen => {
+                const absoluteIdentityString = `${citizen.firstName} ${citizen.lastName} ${citizen.oscaId}`.toLowerCase();
+                return absoluteIdentityString.includes(searchInputString);
+            });
+
+            if(!targetedMatches.length) {
+                tableBodyDom.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400 font-medium">No system data records located inside current scope parameters.</td></tr>`;
+                return;
+            }
+
+            targetedMatches.forEach((citizen) => {
+                const originIndex = globalCitizensArray.findIndex(c => c.oscaId === citizen.oscaId);
+                
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/80 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3.5 font-mono font-bold text-blue-600">${citizen.oscaId}</td>
+                    <td class="p-3.5 font-bold text-slate-900">${citizen.lastName}, ${citizen.firstName} ${citizen.middleName || ''} ${citizen.extName || ''}</td>
+                    <td class="p-3.5 text-slate-500 font-medium">${citizen.birthdate}</td>
+                    <td class="p-3.5 font-semibold">Age ${citizen.age} / <span class="text-[10px] text-slate-400 font-black">${citizen.gender.toUpperCase()}</span></td>
+                    <td class="p-3.5 text-slate-600 font-bold">${citizen.barangay}</td>
+                    <td class="p-3.5"><span class="px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase">${citizen.status}</span></td>
+                    <td class="p-3.5 text-right space-x-3 admin-only">
+                        <button onclick="triggerEditPrefill(${originIndex})" class="text-xs font-black text-blue-600 hover:underline cursor-pointer">Edit</button>
+                        <button onclick="deleteRecordNode(${originIndex})" class="text-xs font-black text-rose-600 hover:underline cursor-pointer">Delete</button>
+                    </td>
+                `;
+                tableBodyDom.appendChild(tr);
+            });
+
+            document.querySelectorAll('.admin-only').forEach(element => {
+                if (userSessionRole === 'admin') element.classList.remove('hidden');
+                else element.classList.add('hidden');
+            });
+        }
+
+        function renderMilestoneRecords() {
+            const tableBodyDom = document.getElementById('milestonesTableRows');
+            if(!tableBodyDom) return;
+            tableBodyDom.innerHTML = '';
+
+            const activeAgeSortParameter = document.getElementById('sortMilestoneAge').value;
+            const activeBgySortParameter = document.getElementById('sortMilestoneBarangay').value;
+
+            let targetedSubset = globalCitizensArray.filter(citizen => {
+                if(activeAgeSortParameter === '80') return citizen.age === 80;
+                if(activeAgeSortParameter === '85') return citizen.age === 85;
+                if(activeAgeSortParameter === '90') return citizen.age === 90;
+                if(activeAgeSortParameter === '95') return citizen.age === 95;
+                if(activeAgeSortParameter === '100') return citizen.age >= 100;
+                return [80, 85, 90, 95, 100].includes(citizen.age) || citizen.age > 100;
+            });
+
+            if(activeBgySortParameter !== 'all') {
+                targetedSubset = targetedSubset.filter(citizen => citizen.barangay === activeBgySortParameter);
+            }
+
+            if(!targetedSubset.length) {
+                tableBodyDom.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400 font-medium">No matching profiles located matching target filters.</td></tr>`;
+                return;
+            }
+
+            targetedSubset.forEach(citizen => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3.5 font-mono font-bold text-slate-800">${citizen.oscaId}</td>
+                    <td class="p-3.5 font-bold text-slate-900">${citizen.lastName}</td>
+                    <td class="p-3.5 font-bold text-slate-900">${citizen.firstName}</td>
+                    <td class="p-3.5 text-slate-500 font-medium">${citizen.middleName || ''}</td>
+                    <td class="p-3.5 font-black text-slate-400">${citizen.extName || ''}</td>
+                    <td class="p-3.5 text-slate-500">${citizen.birthdate}</td>
+                    <td class="p-3.5 font-black text-blue-600 bg-blue-50/40 text-center">${citizen.age}</td>
+                    <td class="p-3.5 text-slate-600 font-semibold">${citizen.gender}</td>
+                    <td class="p-3.5 text-slate-700 font-bold">${citizen.barangay}</td>
+                    <td class="p-3.5"><span class="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-black tracking-wider uppercase">${citizen.status}</span></td>
+                `;
+                tableBodyDom.appendChild(tr);
+            });
+        }
+
+        function renderReportsCrossTabGrid() {
+            const tableBodyDom = document.getElementById('distributionReportsTableRows');
+            if(!tableBodyDom) return;
+            tableBodyDom.innerHTML = '';
+
+            let chartLabels = [];
+            let datasetStorage = { b60_70:[], b71_80:[], b81_90:[], b91_100:[], b100up:[] };
+            let totalB1 = 0, totalB2 = 0, totalB3 = 0, totalB4 = 0, totalB5 = 0;
+
+            BARANGAY_DOMAINS.forEach(barangayName => {
+                const locals = globalCitizensArray.filter(c => c.barangay === barangayName);
+                let b1 = locals.filter(c => c.age >= 60 && c.age <= 70).length;
+                let b2 = locals.filter(c => c.age >= 71 && c.age <= 80).length;
+                let b3 = locals.filter(c => c.age >= 81 && c.age <= 90).length;
+                let b4 = locals.filter(c => c.age >= 91 && c.age <= 100).length;
+                let b5 = locals.filter(c => c.age > 100).length;
+                let rowSum = b1 + b2 + b3 + b4 + b5;
+
+                totalB1 += b1; totalB2 += b2; totalB3 += b3; totalB4 += b4; totalB5 += b5;
+                chartLabels.push(barangayName);
+                datasetStorage.b60_70.push(b1); datasetStorage.b71_80.push(b2); datasetStorage.b81_90.push(b3); datasetStorage.b91_100.push(b4); datasetStorage.b100up.push(b5);
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-900">${barangayName}</td>
+                    <td class="p-4 text-center font-semibold text-slate-600">${b1}</td>
+                    <td class="p-4 text-center font-semibold text-slate-600">${b2}</td>
+                    <td class="p-4 text-center font-semibold text-slate-600">${b3}</td>
+                    <td class="p-4 text-center font-semibold text-slate-600">${b4}</td>
+                    <td class="p-4 text-center font-semibold text-slate-600">${b5}</td>
+                    <td class="p-4 text-right font-black text-slate-900 bg-slate-50/80">${rowSum}</td>
+                `;
+                tableBodyDom.appendChild(tr);
+            });
+
+            // Summary Totals Footer Row
+            const footerTr = document.createElement('tr');
+            footerTr.className = "bg-slate-900 text-white font-black";
+            footerTr.innerHTML = `
+                <td class="p-4 uppercase tracking-wider text-xs">SUM TOTALS</td>
+                <td class="p-4 text-center">${totalB1}</td>
+                <td class="p-4 text-center">${totalB2}</td>
+                <td class="p-4 text-center">${totalB3}</td>
+                <td class="p-4 text-center">${totalB4}</td>
+                <td class="p-4 text-center">${totalB5}</td>
+                <td class="p-4 text-right font-black text-emerald-400 bg-slate-950">${globalCitizensArray.length}</td>
+            `;
+            tableBodyDom.appendChild(footerTr);
+
+            // Chartjs Canvas Graph Re-render Workflow
+            if(liveChartInstanceReference) liveChartInstanceReference.destroy();
+            const canvasCtx = document.getElementById('analyticsChartDomCanvas');
+            if(!canvasCtx) return;
+            
+            liveChartInstanceReference = new Chart(canvasCtx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: chartLabels,
+                    datasets: [
+                        { label: '60-70 Bracket', data: datasetStorage.b60_70, backgroundColor: '#3b82f6' },
+                        { label: '71-80 Bracket', data: datasetStorage.b71_80, backgroundColor: '#6366f1' },
+                        { label: '81-90 Bracket', data: datasetStorage.b81_90, backgroundColor: '#14b8a6' },
+                        { label: '91-100 Bracket', data: datasetStorage.b91_100, backgroundColor: '#f59e0b' },
+                        { label: '100 up Centenarian', data: datasetStorage.b100up, backgroundColor: '#ef4444' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { x: { stacked: true }, y: { stacked: true } },
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10, weight: 'bold' } } } }
+                }
+            });
+        }
+
+        function renderAdminsUiTable() {
+            const tableBodyDom = document.getElementById('adminsTableRows');
+            if(!tableBodyDom) return;
+            tableBodyDom.innerHTML = '';
+            
+            globalAdminsArray.forEach((adminNode, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3.5 font-bold text-slate-800">${adminNode.fullName}</td>
+                    <td class="p-3.5 font-mono text-slate-500 font-medium">${adminNode.contactNumber}</td>
+                    <td class="p-3.5 font-bold text-blue-600">${adminNode.username}</td>
+                    <td class="p-3.5 text-right">
+                        <button onclick="deleteAdminUser(${idx})" class="text-xs font-black text-rose-600 hover:underline cursor-pointer">Revoke Account</button>
+                    </td>
+                `;
+                tableBodyDom.appendChild(tr);
+            });
+        }
+
+        // ==================== CORE MUTATION ENGINES ====================
+
+        function commitFormRecord(e) {
+            e.preventDefault();
+            if (userSessionRole !== 'admin') return;
+
+            const absoluteCalculatedAge = calculateAgeMetric(document.getElementById('entry-birthdate').value);
+            const targetIndexVal = document.getElementById('entry-idIndex').value;
+
+            if(absoluteCalculatedAge < 60) {
+                alert("Operation Aborted: Target profile criteria tracking age error (Age parameters must equal 60+).");
+                return;
+            }
+
+            const payload = {
+                oscaId: document.getElementById('entry-oscaId').value.trim(),
+                lastName: document.getElementById('entry-lastName').value.trim(),
+                firstName: document.getElementById('entry-firstName').value.trim(),
+                middleName: document.getElementById('entry-middleName').value.trim(),
+                extName: document.getElementById('entry-extName').value.trim(),
+                birthdate: document.getElementById('entry-birthdate').value,
+                age: absoluteCalculatedAge,
+                gender: document.getElementById('entry-gender').value,
+                barangay: document.getElementById('entry-barangay').value,
+                status: document.getElementById('entry-status').value
+            };
+
+            const duplicateCheckIndex = globalCitizensArray.findIndex(c => c.oscaId === payload.oscaId);
+            if (duplicateCheckIndex !== -1 && duplicateCheckIndex !== parseInt(targetIndexVal)) {
+                alert(`Operation Aborted: Unique identity exception error. A record matching OSCA ID '${payload.oscaId}' already exists.`);
+                return;
+            }
+
+            if (targetIndexVal !== '') {
+                globalCitizensArray[parseInt(targetIndexVal)] = payload;
+                alert("Profile tracking matrix node successfully updated.");
+            } else {
+                globalCitizensArray.push(payload);
+                alert("New profile identity mapped successfully.");
+            }
+
+            syncDataPoolToStorage();
+            resetFormState();
+            refreshGlobalInterfaces();
+        }
+
+        function triggerEditPrefill(index) {
+            const match = globalCitizensArray[index];
+            if(!match) return;
+
+            document.getElementById('entry-idIndex').value = index;
+            document.getElementById('entry-oscaId').value = match.oscaId;
+            document.getElementById('entry-lastName').value = match.lastName;
+            document.getElementById('entry-firstName').value = match.firstName;
+            document.getElementById('entry-middleName').value = match.middleName || '';
+            document.getElementById('entry-extName').value = match.extName || '';
+            document.getElementById('entry-birthdate').value = match.birthdate;
+            document.getElementById('entry-age').value = match.age;
+            document.getElementById('entry-gender').value = match.gender;
+            document.getElementById('entry-barangay').value = match.barangay;
+            document.getElementById('entry-status').value = match.status;
+
+            document.getElementById('formTitleText').innerText = "✏️ Alter Existing Profile Registry Node";
+            document.getElementById('resetFormBtn').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetFormState() {
+            document.getElementById('seniorRegistryForm').reset();
+            document.getElementById('entry-idIndex').value = '';
+            document.getElementById('formTitleText').innerText = "📝 Register New Senior Citizen Record";
+            document.getElementById('resetFormBtn').classList.add('hidden');
+        }
+
+        function deleteRecordNode(index) {
+            if (userSessionRole !== 'admin') return;
+            if (confirm("Confirm structural data deletion?")) {
+                globalCitizensArray.splice(index, 1);
+                syncDataPoolToStorage();
+                refreshGlobalInterfaces();
+            }
+        }
+
+        function createNewAdminUser(e) {
+            e.preventDefault();
+            if (userSessionRole !== 'admin') return;
+
+            const newAdmin = {
+                fullName: document.getElementById('adm-fullName').value.trim(),
+                contactNumber: document.getElementById('adm-contactNumber').value.trim(),
+                username: document.getElementById('adm-username').value.trim(),
+                password: document.getElementById('adm-password').value.trim()
+            };
+
+            if (newAdmin.username === 'OSCA') {
+                alert("Operation Aborted: Reserved root control token string tracking protection error.");
+                return;
+            }
+
+            // Check if username is already taken
+            const usernameExists = globalAdminsArray.some(a => a.username.toLowerCase() === newAdmin.username.toLowerCase());
+            if (usernameExists) {
+                alert("Operation Aborted: Username is already registered to another account.");
+                return;
+            }
+
+            globalAdminsArray.push(newAdmin);
+            syncDataPoolToStorage();
+            document.getElementById('newAdminRegistrationForm').reset();
+            renderAdminsUiTable();
+            alert("New operational admin credentials initialized. This account can now log into the system.");
+        }
+
+        function deleteAdminUser(index) {
+            if (userSessionRole !== 'admin') return;
+            if (confirm("Revoke structural administrative privileges for this account?")) {
+                globalAdminsArray.splice(index, 1);
+                syncDataPoolToStorage();
+                renderAdminsUiTable();
+            }
+        }
+
+        // ==================== EXCEL SPREADSHEET EXTRACTION ENGINE ====================
+
+        function exportToExcel(mode) {
+            let sheetDataMatrix = [];
+            let fileName = 'OSCA_Extract_Matrix.xlsx';
+
+            if (mode === 'dashboard') {
+                fileName = 'OSCA_Executive_Analytics_Summary.xlsx';
+                sheetDataMatrix.push(["OSCA EXECUTIVE SUMMARY REPORT METRICS"]);
+                sheetDataMatrix.push([]);
+                sheetDataMatrix.push(["ANALYSIS PARAMETER", "METRIC AGGREGATION VALUE"]);
+                sheetDataMatrix.push(["Number of Barangay Operational Units", BARANGAY_DOMAINS.length]);
+                sheetDataMatrix.push(["Total Registered Senior Citizens System Counts", globalCitizensArray.length]);
+                sheetDataMatrix.push(["Total Registered Male Demographic", globalCitizensArray.filter(c => c.gender === 'Male').length]);
+                sheetDataMatrix.push(["Total Registered Female Demographic", globalCitizensArray.filter(c => c.gender === 'Female').length]);
+                sheetDataMatrix.push([]);
+                STATUS_CLASSIFICATIONS.forEach(st => {
+                    sheetDataMatrix.push([`Status: ${st.toUpperCase()}`, globalCitizensArray.filter(c => c.status === st).length]);
+                });
+            } else if (mode === 'masterlist') {
+                fileName = 'OSCA_Central_Registry_Masterlist.xlsx';
+                sheetDataMatrix.push(["OSCA ID Suffix", "Last Name", "First Name", "Middle Name", "EXT Name Suffix", "Date of Birth", "Calculated Age Metric", "Gender Key", "Registered Barangay Sector", "Socio-Economic Status"]);
+                globalCitizensArray.forEach(c => sheetDataMatrix.push([c.oscaId, c.lastName, c.firstName, c.middleName, c.extName, c.birthdate, c.age, c.gender, c.barangay, c.status]));
+            } else if (mode === 'milestones') {
+                fileName = 'OSCA_Octa_Nonagenarian_Files.xlsx';
+                sheetDataMatrix.push(["OSCA ID Suffix", "Last Name", "First Name", "Middle Name", "EXT Name Suffix", "Date of Birth", "Calculated Age Metric", "Gender Key", "Registered Barangay Sector", "Socio-Economic Status"]);
+                
+                const ageFilter = document.getElementById('sortMilestoneAge').value;
+                const bgyFilter = document.getElementById('sortMilestoneBarangay').value;
+                
+                let subset = globalCitizensArray.filter(c => [80, 85, 90, 95, 100].includes(c.age) || c.age > 100);
+                if(bgyFilter !== 'all') subset = subset.filter(c => c.barangay === bgyFilter);
+                if(ageFilter !== 'all') subset = subset.filter(c => ageFilter === '100' ? c.age >= 100 : c.age == ageFilter);
+
+                subset.forEach(c => sheetDataMatrix.push([c.oscaId, c.lastName, c.firstName, c.middleName, c.extName, c.birthdate, c.age, c.gender, c.barangay, c.status]));
+            } else if (mode === 'reports') {
+                fileName = 'OSCA_Age_Bracket_Geographic_Matrix.xlsx';
+                sheetDataMatrix.push(["GEOGRAPHIC BARANGAY BLOCK", "60-70 YEARS OLD", "71-80 YEARS OLD", "81-90 YEARS OLD", "91-100 YEARS OLD", "100+ UP CENTENARIANS", "AGGREGATE SUM TOTAL"]);
+                BARANGAY_DOMAINS.forEach(bgy => {
+                    const locals = globalCitizensArray.filter(c => c.barangay === bgy);
+                    let b1 = locals.filter(c => c.age >= 60 && c.age <= 70).length;
+                    let b2 = locals.filter(c => c.age >= 71 && c.age <= 80).length;
+                    let b3 = locals.filter(c => c.age >= 81 && c.age <= 90).length;
+                    let b4 = locals.filter(c => c.age >= 91 && c.age <= 100).length;
+                    let b5 = locals.filter(c => c.age > 100).length;
+                    sheetDataMatrix.push([bgy, b1, b2, b3, b4, b5, (b1+b2+b3+b4+b5)]);
+                });
+            }
+
+            const worksheetObj = XLSX.utils.aoa_to_sheet(sheetDataMatrix);
+            const workbookObj = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbookObj, worksheetObj, "Data Sheet Metrics");
+            XLSX.writeFile(workbookObj, fileName);
+        }
+    </script>
+</body>
+</html>
